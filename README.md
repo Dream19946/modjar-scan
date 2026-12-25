@@ -5,6 +5,9 @@ traits used by trojanized mods. It is a triage aid for people who check mods, no
 
 It was built with help from Claude, Anthropic's AI model.
 
+**Try it in your browser:** <https://dream19946.github.io/modjar-scan/> — drop or choose a `.jar`
+and it is parsed and scored entirely in your browser. The file is never uploaded and is never run.
+
 ## What it looks at
 
 - Data appended after the end of PNG, GIF and JPEG images, and files named like images that are
@@ -76,15 +79,15 @@ All test files are built at runtime from harmless bytes.
 
 MIT
 
-## Project page
+## Live scanner
 
-`site/index.html` is a self-contained page about the project, ready for GitHub Pages. It loads
-nothing from other hosts and reads fine without JavaScript.
+A self-contained browser build runs the same checks client-side at
+<https://dream19946.github.io/modjar-scan/>. Drop or choose a `.jar` and it is parsed, hashed and
+scored entirely in your browser: nothing is uploaded, it loads nothing from other hosts, enforces
+a strict Content-Security-Policy, and never executes the scanned file. Matched addresses and
+secrets are redacted to their category, count and location.
 
-"Deploy from a branch" can only publish the repository root (`/`) or `/docs`, not `/site`. To use
-it, copy `site/index.html` to `docs/index.html`, push, then open Settings > Pages, choose
-"Deploy from a branch", pick your branch and the `/docs` folder, and save. To publish `site/`
-directly instead, set the Pages source to "GitHub Actions" and use a workflow that uploads `site`
-as the Pages artifact.
-
-Before publishing, replace the `#` in the page footer with the repository address.
+It is served from `docs/index.html` through GitHub Pages ("Deploy from a branch", `main` / `/docs`).
+`docs/index.html` is a byte-for-byte copy of `site/index.html`; edit `site/index.html` and copy it
+over when you change the page. Its detection results match the Python scanner on the evaluation
+corpus.
