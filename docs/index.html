@@ -1,0 +1,1424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0f11" media="(prefers-color-scheme: dark)">
+<title>modjar-scan — inspect a Minecraft mod jar in your browser</title>
+<meta name="description" content="A read-only static scanner for Minecraft mod jars that runs entirely in your browser. The file is never uploaded. Not an antivirus.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a6e58'/%3E%3Ccircle cx='14' cy='14' r='7' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M19 19l7 7' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light dark;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, Menlo, monospace;
+
+  --bg: #f6f6f3;
+  --bg-sunken: #eeefe9;
+  --surface: #ffffff;
+  --surface-2: #fbfbf8;
+  --text: #15181b;
+  --muted: #545d63;
+  --faint: #656d73;
+  --line: #e3e4de;
+  --line-strong: #d2d4cc;
+  --accent: #0a6e58;
+  --accent-hover: #0b7d64;
+  --accent-ink: #ffffff;
+  --accent-soft: #e5f1ec;
+  --shadow: 0 1px 2px rgba(20,24,28,.05), 0 12px 30px -20px rgba(20,24,28,.28);
+  --shadow-lift: 0 2px 6px rgba(20,24,28,.07), 0 22px 44px -22px rgba(20,24,28,.34);
+
+  --r-1: .4rem;
+  --r-2: .7rem;
+  --r-3: 1rem;
+  --maxw: 46rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d0f11;
+    --bg-sunken: #090b0c;
+    --surface: #15181b;
+    --surface-2: #191d20;
+    --text: #e9ece9;
+    --muted: #9ba4a1;
+    --faint: #828b87;
+    --line: #262b2e;
+    --line-strong: #333940;
+    --accent: #52d2ac;
+    --accent-hover: #67dcb9;
+    --accent-ink: #042019;
+    --accent-soft: #10251d;
+    --shadow: 0 1px 2px rgba(0,0,0,.45), 0 16px 34px -22px rgba(0,0,0,.72);
+    --shadow-lift: 0 2px 8px rgba(0,0,0,.55), 0 26px 50px -24px rgba(0,0,0,.82);
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 1.0625rem/1.65 var(--font);
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+[hidden] { display: none !important; }
+h1, h2, h3 { overflow-wrap: normal; text-wrap: balance; }
+a { color: var(--accent); text-underline-offset: .2em; text-decoration-thickness: .08em; }
+main a, footer a { text-decoration: underline; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: .2rem; }
+
+.wrap { width: 100%; max-width: var(--maxw); margin-inline: auto; padding-inline: 1.3rem; }
+
+.skip {
+  position: absolute; left: .8rem; top: .8rem; z-index: 20;
+  background: var(--accent); color: var(--accent-ink);
+  padding: .55rem .9rem; border-radius: var(--r-1); font-weight: 600;
+  transform: translateY(-160%); transition: transform .15s ease;
+}
+.skip:focus { transform: none; outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+
+/* ---- header ---- */
+.site-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding-top: 1.5rem;
+}
+.brand { display: inline-flex; align-items: center; gap: .55rem; color: var(--text); font-weight: 600; text-decoration: none; }
+.brand-mark { display: block; width: 1.65rem; height: 1.65rem; color: var(--accent); flex: none; }
+.brand-mark svg { display: block; width: 100%; height: 100%; }
+.brand-name { font-size: 1.02rem; letter-spacing: -.01em; }
+.brand-tag {
+  font-size: .68rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--faint); border: 1px solid var(--line-strong); border-radius: 999px; padding: .18rem .55rem;
+}
+
+/* ---- hero ---- */
+.hero { padding-top: clamp(2.5rem, 7vw, 4.5rem); padding-bottom: clamp(2.5rem, 6vw, 4rem); }
+.eyebrow {
+  margin: 0 0 1rem; font-size: .78rem; font-weight: 600; letter-spacing: .13em;
+  text-transform: uppercase; color: var(--accent);
+}
+h1 {
+  margin: 0 0 .85rem; font-size: clamp(2.05rem, 6.2vw, 2.95rem); line-height: 1.07;
+  letter-spacing: -.028em; font-weight: 700;
+}
+.lede { margin: 0 0 2.1rem; font-size: 1.12rem; line-height: 1.55; color: var(--muted); max-width: 33rem; }
+
+/* ---- scan card ---- */
+.drop {
+  position: relative; display: flex; flex-direction: column; align-items: center; text-align: center;
+  gap: .35rem; padding: clamp(1.85rem, 5vw, 2.9rem) 1.5rem;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-3);
+  box-shadow: var(--shadow);
+  transition: border-color .18s ease, box-shadow .2s ease, transform .2s ease, background .18s ease;
+}
+.drop::before {
+  content: ""; position: absolute; inset: .6rem; border: 1.5px dashed var(--line-strong);
+  border-radius: calc(var(--r-3) - .35rem); pointer-events: none; transition: border-color .18s ease;
+}
+.drop:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
+.drop.over {
+  border-color: var(--accent); background: var(--accent-soft);
+  transform: translateY(-2px); box-shadow: var(--shadow-lift);
+}
+.drop.over::before { border-color: var(--accent); }
+.drop-icon { width: 2.4rem; height: 2.4rem; color: var(--accent); margin-bottom: .55rem; }
+.drop-title { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.drop-or { margin: .1rem 0 .55rem; font-size: .9rem; color: var(--faint); }
+.drop-note { margin: .65rem 0 0; font-size: .86rem; color: var(--muted); max-width: 28rem; }
+
+.btn {
+  appearance: none; font: inherit; font-weight: 600; line-height: 1.1; cursor: pointer;
+  min-height: 2.9rem; padding: .7rem 1.45rem; border-radius: var(--r-1);
+  color: var(--accent-ink); background: var(--accent); border: 1px solid transparent;
+  box-shadow: 0 1px 2px rgba(0,0,0,.14);
+  transition: transform .12s ease, background .18s ease, box-shadow .18s ease;
+}
+.btn:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: 0 3px 10px -2px rgba(0,0,0,.2); }
+.btn:active { transform: translateY(0) scale(.99); }
+.btn:disabled { cursor: progress; opacity: .6; transform: none; box-shadow: none; }
+
+.progress { position: relative; height: 4px; margin: 1.1rem 0 .1rem; border-radius: 999px; background: var(--line); overflow: hidden; }
+.progress-bar { position: absolute; top: 0; left: 0; height: 100%; width: 38%; border-radius: 999px; background: var(--accent); animation: indeterminate 1.1s ease-in-out infinite; }
+@keyframes indeterminate { 0% { transform: translateX(-130%); } 100% { transform: translateX(330%); } }
+
+#status { min-height: 1.5em; margin: 1rem 0 0; color: var(--muted); font-size: .95rem; }
+
+.privacy {
+  display: flex; align-items: center; gap: .55rem; margin: 1.7rem 0 0;
+  font-size: .92rem; color: var(--muted);
+}
+.privacy-icon { width: 1.1rem; height: 1.1rem; color: var(--accent); flex: none; }
+
+/* ---- content sections ---- */
+.section { padding: clamp(2.25rem, 6vw, 3.25rem) 0; border-top: 1px solid var(--line); }
+h2 { margin: 0 0 1rem; font-size: clamp(1.3rem, 3.5vw, 1.6rem); line-height: 1.25; letter-spacing: -.016em; font-weight: 600; }
+.section p { margin: 0 0 1rem; }
+.section ul { margin: 0 0 1rem; padding-left: 0; list-style: none; }
+.section ul li { position: relative; margin: 0 0 .55rem; padding-left: 1.35rem; }
+.section ul li::before { content: ""; position: absolute; left: .15rem; top: .62em; width: .42rem; height: .42rem; border-radius: 50%; background: var(--accent); opacity: .7; }
+.note { color: var(--muted); font-size: .92rem; }
+
+.callout {
+  margin: 0 0 1.2rem; padding: .9rem 1.1rem; border: 1px solid var(--line);
+  border-left: 3px solid var(--accent); border-radius: var(--r-2);
+  background: var(--surface); font-weight: 600;
+}
+
+.tablewrap { overflow-x: auto; margin: 0 0 1rem; border: 1px solid var(--line); border-radius: var(--r-2); }
+table { width: 100%; border-collapse: collapse; font-size: .96rem; }
+th, td { text-align: left; vertical-align: top; padding: .72rem .9rem; border-bottom: 1px solid var(--line); }
+tbody tr:last-child td { border-bottom: 0; }
+thead th { color: var(--muted); font-weight: 600; font-size: .78rem; letter-spacing: .05em; text-transform: uppercase; background: var(--surface-2); }
+th:last-child, td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---- footer ---- */
+.site-foot { padding-top: 2rem; padding-bottom: 3rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+.site-foot p { margin: 0 0 .4rem; }
+.site-foot p:last-child { margin-bottom: 0; }
+
+/* ---- report (built by JS) ---- */
+#report { scroll-margin-top: 1rem; }
+#report:focus { outline: none; }
+.report-card { margin-top: 1.9rem; }
+.report-card h2 { font-size: 1.12rem; margin: 1.7rem 0 .85rem; letter-spacing: -.01em; }
+.report-card > h2:first-child { margin-top: 0; }
+.muted-note { color: var(--muted); }
+
+.verdict {
+  margin: 0 0 1.3rem; padding: 1.15rem 1.25rem;
+  border: 1px solid var(--v-line); background: var(--v-bg); border-radius: var(--r-2);
+}
+.verdict-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: .5rem; color: var(--v-fg); font-weight: 700; font-size: .82rem; letter-spacing: .09em; text-transform: uppercase; }
+.chip::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--v-fg); flex: none; }
+.score { display: flex; align-items: baseline; gap: .3rem; color: var(--v-fg); }
+.score-num { font-size: 2rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.score-max { font-size: .9rem; opacity: .8; }
+.verdict-note { margin: .8rem 0 0; color: var(--text); font-size: .98rem; }
+.verdict-gap { margin: .5rem 0 0; color: var(--muted); font-size: .9rem; }
+
+.verdict.clean { --v-fg: #1a6b43; --v-bg: #e9f3ec; --v-line: #c3e0cd; }
+.verdict.low { --v-fg: #845f0a; --v-bg: #f8f0d6; --v-line: #e7d69b; }
+.verdict.suspicious { --v-fg: #964707; --v-bg: #f9e6d4; --v-line: #edc29d; }
+.verdict.high { --v-fg: #a81f1f; --v-bg: #f9e1df; --v-line: #efb5b1; }
+.verdict.none { --v-fg: #545d63; --v-bg: #ebede9; --v-line: #d7d9d3; }
+@media (prefers-color-scheme: dark) {
+  .verdict.clean { --v-fg: #74e0b0; --v-bg: #0f271d; --v-line: #214836; }
+  .verdict.low { --v-fg: #ebca6b; --v-bg: #27220e; --v-line: #473c18; }
+  .verdict.suspicious { --v-fg: #f1a86c; --v-bg: #291b10; --v-line: #4a3319; }
+  .verdict.high { --v-fg: #ff9f96; --v-bg: #2a1413; --v-line: #4d231f; }
+  .verdict.none { --v-fg: #9ba4a1; --v-bg: #191d20; --v-line: #2b3135; }
+}
+
+.facts { display: grid; gap: 0; margin: 0 0 1.5rem; }
+.fact { display: grid; grid-template-columns: 6.5rem 1fr; gap: .25rem 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.fact:last-child { border-bottom: 0; }
+.fact dt { color: var(--muted); font-size: .9rem; }
+.fact dd { margin: 0; min-width: 0; }
+.fact dd.mono { font-family: var(--mono); font-size: .85rem; }
+@media (max-width: 30rem) { .fact { grid-template-columns: 1fr; gap: .1rem; } }
+
+.findings { list-style: none; margin: 0 0 1.5rem; padding: 0; display: grid; gap: .85rem; }
+.finding { padding: 1rem 1.1rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-2); }
+.finding-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .9rem; }
+.finding h3 { margin: 0; font-size: 1.02rem; line-height: 1.35; font-weight: 600; }
+.weight { flex: none; font-family: var(--mono); font-size: .8rem; font-weight: 600; color: var(--muted); background: var(--bg-sunken); border: 1px solid var(--line); border-radius: 999px; padding: .2rem .6rem; white-space: nowrap; }
+.finding-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .65rem; margin: .45rem 0 0; }
+.finding-id { font-family: var(--mono); font-size: .78rem; color: var(--faint); }
+.attack { font-size: .72rem; font-weight: 600; letter-spacing: .04em; color: var(--accent); background: var(--accent-soft); border-radius: .3rem; padding: .14rem .42rem; }
+.evidence { list-style: none; margin: .75rem 0 0; padding: .75rem 0 0; border-top: 1px solid var(--line); display: grid; gap: .4rem; }
+.evidence li { position: relative; margin: 0; padding-left: 1rem; font-size: .88rem; color: var(--muted); }
+.evidence li::before { content: ""; position: absolute; left: .1rem; top: .62em; width: .3rem; height: .3rem; border-radius: 50%; background: var(--line-strong); }
+
+.gaps { margin: 0 0 .5rem; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface); }
+.gaps > summary { cursor: pointer; padding: .9rem 1.1rem; font-weight: 600; font-size: .98rem; list-style: none; display: flex; align-items: center; gap: .6rem; }
+.gaps > summary::-webkit-details-marker { display: none; }
+.gaps > summary::before { content: ""; width: .48rem; height: .48rem; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s ease; flex: none; }
+.gaps[open] > summary::before { transform: rotate(45deg); }
+.gaps-list { list-style: none; margin: 0; padding: 0 1.1rem 1rem; display: grid; gap: .4rem; }
+.gaps-list li { position: relative; padding-left: 1rem; font-size: .86rem; color: var(--muted); }
+.gaps-list li::before { content: ""; position: absolute; left: .1rem; top: .62em; width: .3rem; height: .3rem; border-radius: 50%; background: var(--line-strong); }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-enter] > * { opacity: 0; transform: translateY(10px); animation: enter .6s cubic-bezier(.2,.7,.2,1) forwards; }
+  [data-enter] > *:nth-child(1) { animation-delay: .02s; }
+  [data-enter] > *:nth-child(2) { animation-delay: .08s; }
+  [data-enter] > *:nth-child(3) { animation-delay: .14s; }
+  [data-enter] > *:nth-child(4) { animation-delay: .20s; }
+  [data-enter] > *:nth-child(5) { animation-delay: .26s; }
+}
+@keyframes enter { to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+  .progress-bar { width: 100%; animation: none; }
+  [data-enter] > * { opacity: 1 !important; transform: none !important; }
+}
+</style>
+</head>
+<body>
+
+<a class="skip" href="#top">Skip to the scanner</a>
+
+<header class="site-head wrap">
+  <a class="brand" href="#top">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 28 28" fill="none"><rect x="1" y="1" width="26" height="26" rx="7" fill="currentColor" opacity=".12"/><circle cx="12" cy="12" r="6" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5L22 22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </span>
+    <span class="brand-name">modjar-scan</span>
+  </a>
+  <span class="brand-tag">preview</span>
+</header>
+
+<main id="top" class="wrap">
+
+  <section class="hero" data-enter>
+    <p class="eyebrow">Minecraft mod scanner</p>
+    <h1>Look inside a mod jar before you run it.</h1>
+    <p class="lede">A read-only static scan for the traits that trojanized Minecraft mods tend to share. It reads the file and never runs it — and it is not an antivirus.</p>
+
+    <div id="scanner" hidden>
+      <div id="drop" class="drop">
+        <svg class="drop-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.6"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8 10.5h5M10.5 8v5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <p class="drop-title">Drop a <code>.jar</code> file here</p>
+        <p class="drop-or">or</p>
+        <button type="button" id="pick" class="btn">Choose a file</button>
+        <p class="drop-note">JAR or ZIP, up to 64&nbsp;MiB. Windows <code>.exe</code> files aren&rsquo;t supported yet.</p>
+        <input type="file" id="file" accept=".jar,.zip" hidden>
+      </div>
+      <div id="progress" class="progress" hidden aria-hidden="true"><span class="progress-bar"></span></div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="report" tabindex="-1"></div>
+    </div>
+
+    <noscript>
+      <p class="callout">The scanner needs JavaScript. With it turned off, this page only shows the notes below and cannot scan anything.</p>
+    </noscript>
+
+    <p class="privacy">
+      <svg class="privacy-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 2.5v5c0 4.2-2.9 7.3-7 8.5-4.1-1.2-7-4.3-7-8.5v-5L12 3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 12l2 2 4-4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Everything runs in your browser. Your file isn&rsquo;t uploaded — it never leaves this page.
+    </p>
+  </section>
+
+  <section class="section" aria-labelledby="does">
+    <h2 id="does">What it does &mdash; and what it doesn&rsquo;t</h2>
+    <p>It reads the archive and flags publicly known techniques: data hidden after an image&rsquo;s end marker, files whose name and contents disagree, code that defines or loads classes at runtime, Java-agent entries in the manifest, webhook and paste-site addresses, and references to where other programs keep credentials. Addresses and secrets are never shown &mdash; only their category, count and location.</p>
+    <ul>
+      <li>It isn&rsquo;t an antivirus. It doesn&rsquo;t remove, quarantine or repair anything.</li>
+      <li>It only reads the file. Nothing inside it is run.</li>
+      <li>It can miss encrypted, obfuscated or brand-new techniques.</li>
+      <li>A finding is a reason to look closer, not proof that a mod is malicious.</li>
+    </ul>
+    <p class="callout">A clean or low result is not proof that a file is safe.</p>
+    <p class="note">Scores run 0&ndash;14 clean, 15&ndash;49 low, 50&ndash;79 suspicious, 80&ndash;100 high. Traits that ordinary mods also have are capped at 40 points together.</p>
+  </section>
+
+  <section class="section" aria-labelledby="eval">
+    <h2 id="eval">Preliminary evaluation</h2>
+    <p class="callout">These numbers are preliminary. They come from a small synthetic test set and are not a real-world detection rate.</p>
+    <p>They were measured on the Python version of the scanner, not on this browser port.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th scope="col">Held-out synthetic samples</th><th scope="col">Result</th></tr></thead>
+        <tbody>
+          <tr><td>Attack-technique samples caught</td><td>6 of 9 (67%)</td></tr>
+          <tr><td>Benign samples wrongly flagged</td><td>1 of 10 (10%)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">It hasn&rsquo;t been tested against real, unseen malware, and false positives on popular mods haven&rsquo;t been measured.</p>
+  </section>
+
+</main>
+
+<footer class="site-foot wrap">
+  <p><strong>modjar-scan</strong> is a working name &mdash; nothing here is final.</p>
+  <p><a href="#">Source code on GitHub</a> (repository not set up yet).</p>
+  <p class="note">Open source under the MIT license. Built with help from Claude.</p>
+</footer>
+
+<script id="engine">
+"use strict";
+/* JavaScript port of the jar side of the Python scanner. Bytes are only read, never run. */
+var Engine = (function () {
+  var MiB = 1024 * 1024;
+  var MAX_FILE_BYTES = 64 * MiB;
+  var MAX_ENTRIES = 40000;
+  var MAX_ENTRY_BYTES = 32 * MiB;
+  var MAX_TOTAL_BYTES = 512 * MiB;
+  var MAX_DEPTH = 2;
+  var MAX_TEXT = 4 * MiB;
+  var BUILT_DATA_MIN = 32;
+  /* Browser-only guard: skip very large entries with an implausible compression ratio. */
+  var BOMB_MIN_BYTES = 16 * MiB;
+  var BOMB_RATIO = 500;
+
+  function decoder() { return new TextDecoder("utf-8", { ignoreBOM: true }); }
+  function utf8(bytes) { return decoder().decode(bytes); }
+
+  function u16be(d, p) { return (d[p] << 8) | d[p + 1]; }
+  function u32be(d, p) { return ((d[p] << 24) >>> 0) + (d[p + 1] << 16) + (d[p + 2] << 8) + d[p + 3]; }
+  function u16le(d, p) { return d[p] | (d[p + 1] << 8); }
+  function u32le(d, p) { return d[p] + (d[p + 1] << 8) + (d[p + 2] << 16) + d[p + 3] * 16777216; }
+  function u64le(d, p) { return u32le(d, p) + u32le(d, p + 4) * 4294967296; }
+
+  function startsWith(d, sig, at) {
+    at = at || 0;
+    if (at + sig.length > d.length) return false;
+    for (var i = 0; i < sig.length; i++) if (d[at + i] !== sig[i]) return false;
+    return true;
+  }
+  function indexOfSeq(d, sig, from) {
+    for (var p = d.indexOf(sig[0], from || 0); p >= 0; p = d.indexOf(sig[0], p + 1))
+      if (startsWith(d, sig, p)) return p;
+    return -1;
+  }
+  function ascii(s) { return Array.prototype.map.call(s, function (c) { return c.charCodeAt(0); }); }
+
+  var PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  var CAFEBABE = [0xca, 0xfe, 0xba, 0xbe];
+  var PK34 = [0x50, 0x4b, 3, 4], PK56 = [0x50, 0x4b, 5, 6], PK12 = [0x50, 0x4b, 1, 2];
+  var PK67 = [0x50, 0x4b, 6, 7], PK66 = [0x50, 0x4b, 6, 6];
+
+  /* ---- images.py ---- */
+  function sniff(d) {
+    if (startsWith(d, PNG)) return "png";
+    if (startsWith(d, ascii("GIF87a")) || startsWith(d, ascii("GIF89a"))) return "gif";
+    if (startsWith(d, [0xff, 0xd8, 0xff])) return "jpeg";
+    if (startsWith(d, CAFEBABE)) return d.length >= 8 && u32be(d, 4) < 40 ? "macho" : "class";
+    if (startsWith(d, PK34) || startsWith(d, PK56)) return "zip";
+    if (startsWith(d, ascii("MZ")) && looksLikePe(d)) return "pe";
+    if (startsWith(d, [0x7f, 0x45, 0x4c, 0x46])) return "elf";
+    if (startsWith(d, [0x1f, 0x8b])) return "gzip";
+    if (["OggS", "RIFF", "ID3", "fLaC"].some(function (m) { return startsWith(d, ascii(m)); })) return "media";
+    return "other";
+  }
+  function looksLikePe(d) {
+    if (d.length >= 64 && startsWith(d, [0x50, 0x45, 0, 0], u32le(d, 60))) return true;
+    return indexOfSeq(d.subarray(0, 512), ascii("This program cannot be run")) >= 0;
+  }
+  function pngEnd(d) {
+    var pos = 8;
+    while (pos + 12 <= d.length) {
+      var length = u32be(d, pos);
+      var iend = startsWith(d, ascii("IEND"), pos + 4);
+      pos += 12 + length;
+      if (pos > d.length) return null;
+      if (iend) return pos;
+    }
+    return null;
+  }
+  function skipSubBlocks(d, pos) {
+    while (pos < d.length) {
+      var size = d[pos];
+      pos += 1;
+      if (size === 0) return pos;
+      pos += size;
+    }
+    return null;
+  }
+  function gifEnd(d) {
+    if (d.length < 13) return null;
+    var flags = d[10];
+    var pos = 13 + (flags & 0x80 ? 3 * (2 << (flags & 7)) : 0);
+    while (pos !== null && pos < d.length) {
+      var block = d[pos];
+      if (block === 0x3b) return pos + 1;
+      if (block === 0x21) {
+        pos = skipSubBlocks(d, pos + 2);
+      } else if (block === 0x2c) {
+        if (pos + 10 > d.length) return null;
+        flags = d[pos + 9];
+        pos += 10 + (flags & 0x80 ? 3 * (2 << (flags & 7)) : 0);
+        pos = skipSubBlocks(d, pos + 1);
+      } else {
+        return null;
+      }
+    }
+    return null;
+  }
+  function jpegEnd(d) {
+    var pos = 2, size = d.length;
+    while (pos + 1 < size) {
+      if (d[pos] !== 0xff) {
+        pos = d.indexOf(0xff, pos);
+        if (pos < 0) return null;
+        continue;
+      }
+      var marker = d[pos + 1];
+      if (marker === 0xd9) return pos + 2;
+      if (marker === 0xff) pos += 1;
+      else if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) pos += 2;
+      else {
+        if (pos + 4 > size) return null;
+        pos += 2 + u16be(d, pos + 2);
+      }
+    }
+    return null;
+  }
+  function imageEnd(d, kind) {
+    return kind === "png" ? pngEnd(d) : kind === "gif" ? gifEnd(d) : kind === "jpeg" ? jpegEnd(d) : null;
+  }
+  function trailingKind(tail) {
+    var kind = sniff(tail);
+    if (kind !== "other") return kind;
+    if (indexOfSeq(tail, PK34) >= 0) return "zip";
+    var pos = indexOfSeq(tail, [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0]);
+    if (pos >= 0) return sniff(tail.subarray(pos));
+    return "other";
+  }
+
+  /* ---- classfile.py ---- */
+  function ClassFormatError(message) { this.message = message; }
+  var FIXED = { 3: 4, 4: 4, 5: 8, 6: 8, 7: 2, 8: 2, 9: 4, 10: 4, 11: 4, 12: 4,
+                15: 3, 16: 2, 17: 4, 18: 4, 19: 2, 20: 2 };
+
+  function constantPool(d) {
+    if (d.length < 10 || !startsWith(d, CAFEBABE)) throw new ClassFormatError("not a class file");
+    var count = u16be(d, 8), pos = 10, index = 1, strings = [], byIndex = new Map(), dec = decoder();
+    function truncated() { return new ClassFormatError("truncated constant pool"); }
+    while (index < count) {
+      if (pos >= d.length) throw truncated();
+      var tag = d[pos];
+      pos += 1;
+      if (tag === 1) {
+        if (pos + 2 > d.length) throw truncated();
+        var length = u16be(d, pos);
+        pos += 2;
+        if (pos + length > d.length) throw truncated();
+        var s = dec.decode(d.subarray(pos, pos + length));
+        strings.push(s);
+        byIndex.set(index, s);
+        pos += length;
+      } else if (Object.prototype.hasOwnProperty.call(FIXED, tag)) {
+        pos += FIXED[tag];
+        if (pos > d.length) throw truncated();
+        if (tag === 5 || tag === 6) index += 1;
+      } else {
+        throw new ClassFormatError("unknown constant pool tag " + tag);
+      }
+      index += 1;
+    }
+    return { strings: strings, byIndex: byIndex, pos: pos };
+  }
+
+  var LENGTHS = { 0x10: 2, 0x11: 3, 0x12: 2, 0x13: 3, 0x14: 3, 0x84: 3, 0xa9: 2, 0xb9: 5, 0xba: 5,
+                  0xbb: 3, 0xbc: 2, 0xbd: 3, 0xc0: 3, 0xc1: 3, 0xc5: 4, 0xc6: 3, 0xc7: 3, 0xc8: 5,
+                  0xc9: 5 };
+  (function () {
+    var op;
+    for (op = 0x15; op < 0x1a; op++) LENGTHS[op] = 2;
+    for (op = 0x36; op < 0x3b; op++) LENGTHS[op] = 2;
+    for (op = 0x99; op < 0xa9; op++) LENGTHS[op] = 3;
+    for (op = 0xb2; op < 0xb9; op++) LENGTHS[op] = 3;
+  })();
+  /* iastore, lastore, bastore, castore, sastore */
+  var PRIMITIVE_STORES = new Set([0x4f, 0x50, 0x54, 0x55, 0x56]);
+
+  function need(d, pos, n) {
+    if (pos + n > d.length) throw new ClassFormatError("truncated class body");
+  }
+  function i32(d, p) { need(d, p, 4); return u32be(d, p) | 0; }
+
+  function countStores(code) {
+    var pos = 0, count = 0;
+    while (pos < code.length) {
+      var op = code[pos], step;
+      if (PRIMITIVE_STORES.has(op)) count += 1;
+      if (op === 0xaa || op === 0xab) {
+        var base = Math.floor((pos + 4) / 4) * 4;
+        if (op === 0xaa) {
+          var low = i32(code, base + 4), high = i32(code, base + 8);
+          step = base + 12 + 4 * (high - low + 1) - pos;
+        } else {
+          step = base + 8 + 8 * i32(code, base + 4) - pos;
+        }
+      } else if (op === 0xc4) {
+        step = code[pos + 1] === 0x84 ? 6 : 4;
+      } else {
+        step = LENGTHS[op] || 1;
+      }
+      if (step <= 0) throw new ClassFormatError("invalid bytecode");
+      pos += step;
+    }
+    return count;
+  }
+
+  function arrayStores(d) {
+    var pool = constantPool(d), pos = pool.pos, total = 0;
+    need(d, pos + 6, 2);
+    pos += 8 + 2 * u16be(d, pos + 6);
+    for (var group = 0; group < 2; group++) {  /* fields, then methods */
+      need(d, pos, 2);
+      var members = u16be(d, pos);
+      pos += 2;
+      for (var m = 0; m < members; m++) {
+        need(d, pos + 6, 2);
+        var attributes = u16be(d, pos + 6);
+        pos += 8;
+        for (var a = 0; a < attributes; a++) {
+          need(d, pos, 6);
+          var name = u16be(d, pos), length = u32be(d, pos + 2);
+          pos += 6;
+          if (pool.byIndex.get(name) === "Code") {
+            need(d, pos + 4, 4);
+            var size = u32be(d, pos + 4);
+            total += countStores(d.subarray(pos + 8, pos + 8 + size));
+          }
+          pos += length;
+        }
+      }
+    }
+    return total;
+  }
+
+  function capabilities(strings) {
+    var pool = new Set(strings), list = Array.from(pool), caps = new Set();
+    function has() { return Array.prototype.some.call(arguments, function (n) { return pool.has(n); }); }
+    function mentions() {
+      var fragments = Array.prototype.slice.call(arguments);
+      return list.some(function (s) { return fragments.some(function (f) { return s.indexOf(f) >= 0; }); });
+    }
+    var reflect = mentions("java/lang/reflect/");
+    if (reflect) caps.add("reflect");
+    var loaderType = mentions("java/lang/ClassLoader", "java/security/SecureClassLoader",
+                              "java/net/URLClassLoader", "java/lang/invoke/MethodHandles$Lookup");
+    if ((has("defineClass", "defineHiddenClass") && (loaderType || reflect)) || mentions("java/net/URLClassLoader"))
+      caps.add("loader");
+    if ((has("java/lang/Runtime") && has("exec")) || has("java/lang/ProcessBuilder")) caps.add("exec");
+    if ((has("java/net/URL") && has("openStream", "openConnection")) ||
+        mentions("java/net/http/HttpClient", "java/net/Socket", "java/net/HttpURLConnection",
+                 "javax/net/ssl/SSLSocket", "javax/net/ssl/HttpsURLConnection"))
+      caps.add("net");
+    if (mentions("javax/crypto/")) caps.add("crypto");
+    if (mentions("java/util/Base64")) caps.add("base64");
+    if (mentions("javax/script/")) caps.add("script");
+    if (mentions("javax/imageio/") || has("getRGB") ||
+        list.some(function (s) { return /\.(png|gif|jpg|jpeg)$/.test(s.toLowerCase()); }))
+      caps.add("image");
+    if ((mentions("net/minecraft/class_320") && has("method_1674")) ||
+        (mentions("net/minecraft/client/util/Session", "net/minecraft/client/session/Session",
+                  "net/minecraft/client/User", "net/minecraft/util/Session") &&
+         has("getAccessToken", "getSessionId", "func_148254_d")))
+      caps.add("session");
+    return caps;
+  }
+
+  /* ---- manifest.py ---- */
+  var PY_SPACE = "[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]";
+  var LEADING = new RegExp("^" + PY_SPACE + "+");
+  function strip(s) {
+    s = s.replace(LEADING, "");
+    var end = s.length, one = new RegExp(PY_SPACE);
+    while (end > 0 && one.test(s[end - 1])) end--;
+    return s.slice(0, end);
+  }
+  function parseManifest(d) {
+    var attributes = new Map(), key = null;
+    var lines = utf8(d).split(/\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]/);
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (!strip(line)) {
+        if (attributes.size) break;
+      } else if (line.charAt(0) === " " && key) {
+        attributes.set(key, attributes.get(key) + line.slice(1));
+      } else if (line.indexOf(":") >= 0) {
+        var colon = line.indexOf(":");
+        key = strip(line.slice(0, colon)).toLowerCase();
+        attributes.set(key, strip(line.slice(colon + 1)));
+      }
+    }
+    return attributes;
+  }
+  function agentAttributes(attributes) {
+    return ["Premain-Class", "Agent-Class", "Launcher-Agent-Class", "Can-Retransform-Classes"].filter(function (n) {
+      var v = attributes.get(n.toLowerCase());
+      return !!v && v.toLowerCase() !== "false";
+    });
+  }
+
+  /* ---- indicators.py ---- */
+  var W = "\\p{L}\\p{N}_";
+  var PATTERNS = [
+    ["webhook", new RegExp("discord(?:app)?\\.com/api/(?:v\\p{Nd}+/)?webhooks/\\p{Nd}{5,25}/[" + W + "\\-]{20,}", "giu")],
+    ["webhook_ref", /discord(?:app)?\.com\/api\/(?:v\p{Nd}+\/)?webhooks/giu],
+    ["paste", new RegExp("(?:pastebin\\.com/raw|hastebin\\.com/raw|paste\\.ee/r/|rentry\\.co/[" + W + "\\-]+/raw|" +
+                         "raw\\.githubusercontent\\.com/|gist\\.githubusercontent\\.com/)", "giu")],
+    ["ip_url", /https?:\/\/(?!(?:127|10|0)\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\p{Nd}|3[01])\.)(?:\p{Nd}{1,3}\.){3}\p{Nd}{1,3}(?![\p{Nd}.])/giu],
+    ["url", new RegExp("https?://[" + W + ".\\-]+\\.[a-z]{2,}", "giu")]
+  ];
+  /* The ^ and $ of the Python "Login Data" pattern are written as "not preceded/followed by a non-newline". */
+  var CREDENTIALS = [
+    ["Discord token storage path", new RegExp("Local Storage(?:[\\\\/]{1,4}|[^" + W + "]{1,6})leveldb|" +
+                                              "discord(?:canary|ptb)?[\\\\/]{1,4}Local Storage", "giu")],
+    ["browser saved-password database", /(?:(?<![^\n])|[\\\/"'])Login Data(?:(?![^\n])|[\\\/"'\r\n])/gu],
+    ["Roblox session cookie name", /\.ROBLOSECURITY/g],
+    ["Steam login files", /loginusers\.vdf|(?<![A-Za-z])ssfn(?![A-Za-z])/g]
+  ];
+  var CREDENTIAL_NAMES = new Set(CREDENTIALS.map(function (c) { return c[0]; }));
+
+  function scanText(text) {
+    var hits = new Map();
+    PATTERNS.concat(CREDENTIALS).forEach(function (entry) {
+      var pattern = entry[1], count = 0;
+      pattern.lastIndex = 0;
+      while (pattern.exec(text) !== null) count++;
+      if (count) hits.set(entry[0], count);
+    });
+    return hits;
+  }
+  function scanBase64(strings) {
+    var hits = new Map();
+    strings.forEach(function (value) {
+      if (!/^[A-Za-z0-9+\/_-]{16,4096}={0,2}$/.test(value)) return;
+      var body = value.replace(/=+$/, "").replace(/-/g, "+").replace(/_/g, "/");
+      if (body.length % 4 === 1) return;
+      var decoded;
+      try { decoded = atob(body + "===".slice(0, (4 - body.length % 4) % 4)); } catch (e) { return; }
+      if (/[^\x00-\x7f]/.test(decoded)) return;
+      scanText(decoded).forEach(function (count, category) {
+        hits.set(category, (hits.get(category) || 0) + count);
+      });
+    });
+    return hits;
+  }
+  var WEBHOOK_PATH = new RegExp("(webhooks[/\\\\_]+)[" + W + "/\\\\\\-]+", "giu");
+  function redact(text) {
+    return text.replace(WEBHOOK_PATH, "$1[redacted]").replace(/[A-Za-z0-9_+=.-]{60,}/g, "[long-token-redacted]");
+  }
+
+  /* ---- embedded.py ---- */
+  var IMAGE_EXTENSIONS = new Set(["png", "gif", "jpg", "jpeg"]);
+  var EXPECTED = { "class": new Set(["class"]), zip: new Set(["jar", "zip", "war", "mcpack", "litemod"]),
+                   pe: new Set(["dll", "exe", "pyd", "node"]) };
+  var COMPRESSED = new Set(("png gif jpg jpeg webp ogg mp3 wav flac mp4 webm zip jar gz xz zst br lzma bz2 7z " +
+                            "ttf otf woff woff2 nbt dat ktx ktx2 dds class dll so dylib jnilib exe").split(" "));
+  function extension(name) {
+    var trimmed = name.replace(/(?<!\/)\/+$/, "");
+    var base = trimmed.slice(trimmed.lastIndexOf("/") + 1);
+    return base.indexOf(".") >= 0 ? base.slice(base.lastIndexOf(".") + 1).toLowerCase() : "";
+  }
+  function disguise(name, kind) {
+    var ext = extension(name);
+    if (kind !== "class" && kind !== "zip" && kind !== "pe" && kind !== "elf") return null;
+    if (IMAGE_EXTENSIONS.has(ext)) return "image";
+    if (EXPECTED[kind] && !EXPECTED[kind].has(ext)) return "other";
+    return null;
+  }
+  function entropy(d) {
+    var total = Math.min(d.length, 65536);
+    if (!total) return 0;
+    var counts = new Uint32Array(256), i, sum = 0;
+    for (i = 0; i < total; i++) counts[d[i]]++;
+    for (i = 0; i < 256; i++) if (counts[i]) sum += counts[i] / total * Math.log2(counts[i] / total);
+    return -sum;
+  }
+  function isOpaque(name, d, kind) {
+    return kind === "other" && d.length >= 4096 && !COMPRESSED.has(extension(name)) && entropy(d) >= 7.6;
+  }
+
+  /* ---- scoring.py ---- */
+  var LEVEL_THRESHOLDS = [["low", 15], ["suspicious", 50], ["high", 80]];
+  var WEAK_CAP = 40, MAX_EVIDENCE = 8;
+  /* rule id: [title, weight, weak, ATT&CK id] */
+  var RULES = {
+    "MJ-REFLECT": ["Uses Java reflection (common in normal mods)", 5, true, null],
+    "MJ-LOADER": ["Can define or load classes at runtime", 15, true, "T1620"],
+    "MJ-EXEC": ["Can launch external processes", 10, true, null],
+    "MJ-NET": ["Has code that opens network connections", 3, true, null],
+    "MJ-CRYPTO": ["Uses encryption APIs", 3, true, null],
+    "MJ-SCRIPT": ["Uses a scripting engine", 8, true, null],
+    "MJ-SESSION": ["Reads the Minecraft session token", 10, true, null],
+    "MJ-URL": ["Contains web addresses", 2, true, null],
+    "MJ-IPURL": ["Contains a web address that points at a raw public IP", 15, true, null],
+    "MJ-PASTE": ["References a paste or raw-file hosting service", 10, true, null],
+    "MJ-WEBHOOK-REF": ["Mentions the Discord webhook API", 5, true, null],
+    "MJ-AGENT": ["Manifest declares a Java agent", 15, true, null],
+    "MJ-EXE": ["Ships a Windows executable", 15, true, null],
+    "MJ-IMG-TRAIL": ["Image has extra data after its end marker", 10, true, null],
+    "MJ-OPAQUE": ["Has a random-looking resource of unknown format", 10, true, null],
+    "MJ-BUILT": ["Code assembles data from number arrays, out of reach of string checks", 10, true, null],
+    "MJ-BUILT-NET": ["Network code assembles its data from number arrays", 3, true, null],
+    "MJ-HIDDEN-NATIVE": ["Native program disguised as another file type", 3, true, null],
+    "MJ-IMG-PAYLOAD": ["Executable or archive data appended after an image", 45, false, "T1027.003"],
+    "MJ-IMG-BLOB": ["Large random-looking data appended after an image", 30, false, "T1027.003"],
+    "MJ-MISMATCH": ["File named as an image is really code or an archive", 55, false, null],
+    "MJ-HIDDEN": ["Code or archive stored under an unrelated file name", 30, false, null],
+    "MJ-WEBHOOK": ["Contains a complete, hardcoded Discord webhook", 35, false, "T1071.001"],
+    "MJ-CREDPATH": ["References where other programs keep credentials", 20, false, "T1555"],
+    "MJ-B64": ["Sensitive address or path hidden with base64", 25, false, null],
+    "MJ-C-STEGO-LOAD": ["Data hidden in an image AND code that can load classes", 40, false, "T1620"],
+    "MJ-C-IMAGE-LOADER": ["One class both handles images and defines classes", 40, false, "T1620"],
+    "MJ-C-FETCH-LOAD": ["One class both uses the network and loads classes", 25, false, "T1620"],
+    "MJ-C-DECRYPT-LOAD": ["One class both decrypts data and loads classes", 30, false, "T1620"],
+    "MJ-C-BUILT-LOAD": ["One class loads classes and assembles hidden data", 45, false, "T1620"],
+    "MJ-C-BUILT-NET-LOAD": ["Network code hides its data, and the mod can load classes", 25, false, "T1620"],
+    "MJ-C-DROPPER": ["Disguised native program together with code that launches processes", 35, false, null],
+    "MJ-C-HIDDEN-LOAD": ["Disguised payload AND code that can load classes", 35, false, "T1620"],
+    "MJ-C-AGENT-PAYLOAD": ["Java agent together with a disguised payload", 40, false, null],
+    "MJ-C-EXFIL": ["Credential access together with a way to send data out", 45, false, "T1071.001"]
+  };
+
+  function Signals() {
+    var hits = new Map();
+    this.add = function (id, evidence) {
+      var item = hits.get(id);
+      if (!item) hits.set(id, item = new Set());
+      item.add(evidence);
+    };
+    this.has = function () { return Array.prototype.some.call(arguments, function (id) { return hits.has(id); }); };
+    this.evidence = function (id) { return hits.has(id) ? Array.from(hits.get(id)) : []; };
+    this.first = function (id) { return hits.get(id).values().next().value; };
+  }
+
+  function combine(signals) {
+    function combo(id, sources) {
+      var parts = sources.filter(function (s) { return signals.has(s); })
+        .map(function (s) { return s + " at " + signals.first(s); });
+      signals.add(id, "combines " + parts.join("; "));
+    }
+    function any(list) { return signals.has.apply(signals, list); }
+    var stego = ["MJ-IMG-PAYLOAD", "MJ-IMG-BLOB", "MJ-MISMATCH"];
+    var disguised = stego.concat("MJ-HIDDEN");
+    if (signals.has("MJ-LOADER")) {
+      if (any(stego)) combo("MJ-C-STEGO-LOAD", stego.concat("MJ-LOADER"));
+      if (signals.has("MJ-HIDDEN")) combo("MJ-C-HIDDEN-LOAD", ["MJ-HIDDEN", "MJ-LOADER"]);
+    }
+    if (signals.has("MJ-AGENT") && any(disguised)) combo("MJ-C-AGENT-PAYLOAD", ["MJ-AGENT"].concat(disguised));
+    if (signals.has("MJ-BUILT-NET") && signals.has("MJ-LOADER") && !signals.has("MJ-C-BUILT-LOAD"))
+      combo("MJ-C-BUILT-NET-LOAD", ["MJ-BUILT-NET", "MJ-LOADER"]);
+    if (signals.has("MJ-HIDDEN-NATIVE") && signals.has("MJ-EXEC"))
+      combo("MJ-C-DROPPER", ["MJ-HIDDEN-NATIVE", "MJ-EXEC"]);
+    var outbound = ["MJ-WEBHOOK", "MJ-WEBHOOK-REF", "MJ-IPURL", "MJ-PASTE"];
+    var anyOut = outbound.concat("MJ-URL", "MJ-NET");
+    if (signals.has("MJ-CREDPATH") && any(anyOut)) combo("MJ-C-EXFIL", ["MJ-CREDPATH"].concat(anyOut));
+    else if (signals.has("MJ-SESSION") && signals.has("MJ-WEBHOOK", "MJ-PASTE", "MJ-IPURL"))
+      combo("MJ-C-EXFIL", ["MJ-SESSION"].concat(outbound));
+  }
+
+  function evaluate(signals, credentialCategories) {
+    combine(signals);
+    var findings = [], weak = 0, strong = 0;
+    Object.keys(RULES).forEach(function (id) {
+      var evidence = signals.evidence(id);
+      if (!evidence.length) return;
+      var rule = RULES[id], weight = rule[1];
+      if (id === "MJ-CREDPATH" && credentialCategories > 1) weight = 55;
+      if (rule[2]) weak += weight; else strong += weight;
+      var shown = evidence.slice(0, MAX_EVIDENCE);
+      if (evidence.length > MAX_EVIDENCE) shown.push("and " + (evidence.length - MAX_EVIDENCE) + " more");
+      findings.push({ id: id, title: rule[0], weight: weight, evidence: shown, attack: rule[3] });
+    });
+    var score = Math.min(100, Math.min(weak, WEAK_CAP) + strong);
+    var level = "clean";
+    LEVEL_THRESHOLDS.forEach(function (t) { if (score >= t[1]) level = t[0]; });
+    findings.sort(function (a, b) { return b.weight - a.weight; });
+    return { findings: findings, score: score, level: level };
+  }
+
+  /* ---- zip reading (stands in for Python's zipfile and jar.py) ---- */
+  function ZipError(message) { this.message = message; }
+
+  var CRC_TABLE = (function () {
+    var table = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      table[n] = c;
+    }
+    return table;
+  })();
+  function crc32(d) {
+    var c = 0xffffffff;
+    for (var i = 0; i < d.length; i++) c = CRC_TABLE[(c ^ d[i]) & 255] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  var CP437_HIGH = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00a0";
+  function cp437(bytes) {
+    var out = "";
+    for (var i = 0; i < bytes.length; i++) out += bytes[i] < 128 ? String.fromCharCode(bytes[i]) : CP437_HIGH[bytes[i] - 128];
+    return out;
+  }
+
+  function findEnd(d) {
+    var n = d.length;
+    if (n < 22) return -1;
+    if (startsWith(d, PK56, n - 22) && d[n - 2] === 0 && d[n - 1] === 0) return n - 22;
+    var lowest = Math.max(0, n - 65536 - 22);
+    for (var p = n - 4; p >= lowest; p--) if (startsWith(d, PK56, p)) return p + 22 <= n ? p : -1;
+    return -1;
+  }
+
+  function centralDirectory(d) {
+    var end = findEnd(d);
+    if (end < 0) throw new ZipError("no end-of-central-directory record");
+    var size = u32le(d, end + 12), offset = u32le(d, end + 16), location = end;
+    if (end >= 20 && startsWith(d, PK67, end - 20)) {
+      var z = end - 20 - 56;
+      if (z >= 0 && startsWith(d, PK66, z)) {
+        size = u64le(d, z + 40);
+        offset = u64le(d, z + 48);
+        location = z;
+      }
+    }
+    var concat = location - size - offset;
+    var start = offset + concat;
+    if (start < 0 || start + size > d.length) throw new ZipError("bad central directory offset");
+    var infos = [], pos = start, total = 0;
+    while (total < size) {
+      if (pos + 46 > d.length || !startsWith(d, PK12, pos)) throw new ZipError("bad central directory entry");
+      var flags = u16le(d, pos + 8), nameLen = u16le(d, pos + 28);
+      var extraLen = u16le(d, pos + 30), commentLen = u16le(d, pos + 32);
+      if (d[pos + 6] > 63) throw new ZipError("unsupported zip version");
+      var info = { flags: flags, method: u16le(d, pos + 10), crc: u32le(d, pos + 16),
+                   compressed: u32le(d, pos + 20), size: u32le(d, pos + 24), offset: u32le(d, pos + 42),
+                   raw: d.subarray(pos + 46, pos + 46 + nameLen) };
+      var name = flags & 0x800 ? utf8(info.raw) : cp437(info.raw);
+      var x = pos + 46 + nameLen, xEnd = Math.min(x + extraLen, d.length);
+      while (x + 4 <= xEnd) {
+        var id = u16le(d, x), len = u16le(d, x + 2), q = x + 4;
+        if (q + len > xEnd) throw new ZipError("corrupt extra field");
+        if (id === 0x0001) {
+          var take = function () {
+            if (q + 8 > x + 4 + len) throw new ZipError("corrupt zip64 extra field");
+            var v = u64le(d, q);
+            q += 8;
+            return v;
+          };
+          if (info.size === 0xffffffff) info.size = take();
+          if (info.compressed === 0xffffffff) info.compressed = take();
+          if (info.offset === 0xffffffff) info.offset = take();
+        } else if (id === 0x7075 && len >= 5 && d[q] === 1 && u32le(d, q + 1) === crc32(info.raw)) {
+          var alternative = utf8(d.subarray(q + 5, q + len));
+          if (alternative) name = alternative;
+        }
+        x += 4 + len;
+      }
+      var nul = name.indexOf("\0");
+      if (nul >= 0) name = name.slice(0, nul);
+      info.name = name.replace(/\\/g, "/");
+      info.offset += concat;
+      infos.push(info);
+      var step = 46 + nameLen + extraLen + commentLen;
+      pos += step;
+      total += step;
+      if (infos.length > MAX_ENTRIES) throw new ZipError("entry count exceeds the limit of " + MAX_ENTRIES);
+    }
+    /* Each entry's data must end before the next local header (overlap zip bombs). */
+    var limit = start;
+    infos.slice().sort(function (a, b) { return a.offset - b.offset; }).reverse().forEach(function (i) {
+      i.end = limit;
+      limit = i.offset;
+    });
+    return infos;
+  }
+
+  /* Fallback DEFLATE decoder. DecompressionStream may drop all output when bytes follow the end of the
+     compressed stream, while zlib and Java ignore them. This one stops at the final block. */
+  var LEN_BASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+  var LEN_EXTRA = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+  var DIST_BASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+  var DIST_EXTRA = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  var CODE_ORDER = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+  function huffman(lengths) {
+    var count = new Uint16Array(16), offset = new Uint16Array(16), symbol = new Uint16Array(lengths.length), i;
+    for (i = 0; i < lengths.length; i++) count[lengths[i]]++;
+    count[0] = 0;
+    for (i = 1; i < 16; i++) offset[i] = offset[i - 1] + count[i - 1];
+    for (i = 0; i < lengths.length; i++) if (lengths[i]) symbol[offset[lengths[i]]++] = i;
+    return { count: count, symbol: symbol };
+  }
+  function slowInflate(src, limit) {
+    var out = new Uint8Array(limit), n = 0, pos = 0, buffer = 0, held = 0, final = 0;
+    function bits(need) {
+      while (held < need) {
+        if (pos >= src.length) throw new ZipError("truncated data");
+        buffer |= src[pos++] << held;
+        held += 8;
+      }
+      var value = buffer & ((1 << need) - 1);
+      buffer >>>= need;
+      held -= need;
+      return value;
+    }
+    function decode(h) {
+      var code = 0, first = 0, index = 0;
+      for (var len = 1; len < 16; len++) {
+        code |= bits(1);
+        var count = h.count[len];
+        if (code - first < count) return h.symbol[index + code - first];
+        index += count;
+        first = (first + count) << 1;
+        code <<= 1;
+      }
+      throw new ZipError("corrupt data");
+    }
+    try {
+      while (!final && n < limit) {
+        final = bits(1);
+        var type = bits(2), literals, distances, i;
+        if (type === 0) {
+          buffer = 0;
+          held = 0;
+          if (pos + 4 > src.length) break;
+          var length = u16le(src, pos);
+          pos += 4;
+          var part = src.subarray(pos, pos + Math.min(length, limit - n));
+          out.set(part, n);
+          n += part.length;
+          pos += length;
+          continue;
+        }
+        if (type === 3) break;
+        var lengths = [];
+        if (type === 1) {
+          for (i = 0; i < 288; i++) lengths.push(i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8);
+          literals = huffman(lengths);
+          distances = huffman(new Array(30).fill(5));
+        } else {
+          var nlit = bits(5) + 257, ndist = bits(5) + 1, ncode = bits(4) + 4;
+          var codeLengths = new Array(19).fill(0);
+          for (i = 0; i < ncode; i++) codeLengths[CODE_ORDER[i]] = bits(3);
+          var codes = huffman(codeLengths);
+          while (lengths.length < nlit + ndist) {
+            var s = decode(codes), value = 0, repeat = 1;
+            if (s < 16) value = s;
+            else if (s === 16) { value = lengths[lengths.length - 1] || 0; repeat = 3 + bits(2); }
+            else repeat = s === 17 ? 3 + bits(3) : 11 + bits(7);
+            while (repeat--) lengths.push(value);
+          }
+          literals = huffman(lengths.slice(0, nlit));
+          distances = huffman(lengths.slice(nlit, nlit + ndist));
+        }
+        while (n < limit) {
+          var symbol = decode(literals);
+          if (symbol === 256) break;
+          if (symbol < 256) { out[n++] = symbol; continue; }
+          symbol -= 257;
+          if (symbol >= 29) throw new ZipError("corrupt data");
+          var copy = LEN_BASE[symbol] + bits(LEN_EXTRA[symbol]);
+          var d = decode(distances);
+          if (d >= 30) throw new ZipError("corrupt data");
+          var back = DIST_BASE[d] + bits(DIST_EXTRA[d]);
+          if (back > n) throw new ZipError("corrupt data");
+          for (; copy && n < limit; copy--, n++) out[n] = out[n - back];
+        }
+      }
+    } catch (e) {
+      if (!(e instanceof ZipError)) throw e;
+    }
+    return out.subarray(0, n);
+  }
+
+  /* Output is never allowed to grow past the declared size. */
+  async function inflate(input, limit) {
+    var stream = new DecompressionStream("deflate-raw");
+    var writer = stream.writable.getWriter(), reader = stream.readable.getReader();
+    var chunks = [], total = 0, failed = false;
+    writer.write(input).catch(function () {});
+    writer.close().catch(function () {});
+    try {
+      while (total < limit) {
+        var next = await reader.read();
+        if (next.done) break;
+        chunks.push(next.value);
+        total += next.value.length;
+      }
+    } catch (e) {
+      failed = true;
+    }
+    reader.cancel().catch(function () {});
+    if (failed && total < limit) return slowInflate(input, limit);
+    var out = new Uint8Array(Math.min(total, limit)), at = 0;
+    for (var i = 0; i < chunks.length && at < out.length; i++) {
+      var part = chunks[i].subarray(0, out.length - at);
+      out.set(part, at);
+      at += part.length;
+    }
+    return out;
+  }
+
+  async function readEntry(d, info) {
+    var p = info.offset;
+    if (p < 0 || p + 30 > d.length || !startsWith(d, PK34, p)) throw new ZipError("bad local header");
+    var nameLen = u16le(d, p + 26), data = p + 30 + nameLen + u16le(d, p + 28);
+    if (nameLen !== info.raw.length || !startsWith(d, info.raw, p + 30))
+      throw new ZipError("name differs between directory and header");
+    if (info.flags & 0x60) throw new ZipError("unsupported zip feature");
+    if (data + info.compressed > info.end) throw new ZipError("overlapped or truncated data");
+    var input = d.subarray(data, data + info.compressed), out;
+    if (info.method === 0) out = input.subarray(0, info.size);
+    else if (info.method === 8) out = info.size ? await inflate(input, info.size) : new Uint8Array(0);
+    else throw new ZipError("unsupported compression method " + info.method);
+    if (crc32(out) !== info.crc) throw new ZipError("bad checksum or corrupt data");
+    return out;
+  }
+
+  /* ---- scanner.py ---- */
+  var CAPABILITY_RULES = [["reflect", "MJ-REFLECT"], ["loader", "MJ-LOADER"], ["exec", "MJ-EXEC"],
+                          ["net", "MJ-NET"], ["crypto", "MJ-CRYPTO"], ["script", "MJ-SCRIPT"],
+                          ["session", "MJ-SESSION"]];
+  var INDICATOR_RULES = { webhook: "MJ-WEBHOOK", webhook_ref: "MJ-WEBHOOK-REF", paste: "MJ-PASTE",
+                          ip_url: "MJ-IPURL", url: "MJ-URL" };
+
+  function recordIndicators(ctx, hits, where, encoded) {
+    hits.forEach(function (count, category) {
+      var detail = where + ": " + count + " match(es)" + (encoded ? " after base64 decoding" : "") + " (value redacted)";
+      if (CREDENTIAL_NAMES.has(category)) {
+        ctx.credentials.add(category);
+        ctx.signals.add("MJ-CREDPATH", category + " in " + detail);
+      } else {
+        ctx.signals.add(INDICATOR_RULES[category], detail);
+      }
+      if (encoded && category !== "url") ctx.signals.add("MJ-B64", category + " in " + detail);
+    });
+  }
+
+  function checkClass(ctx, where, data) {
+    var strings;
+    try {
+      strings = constantPool(data).strings;
+    } catch (e) {
+      if (!(e instanceof ClassFormatError)) throw e;
+      ctx.notes.push("class not parsed (" + e.message + "): " + where);
+      return;
+    }
+    ctx.stats.classes++;
+    var caps = capabilities(strings);
+    CAPABILITY_RULES.forEach(function (pair) { if (caps.has(pair[0])) ctx.signals.add(pair[1], where); });
+    if (caps.has("loader")) {
+      if (caps.has("image")) ctx.signals.add("MJ-C-IMAGE-LOADER", where);
+      if (caps.has("net")) ctx.signals.add("MJ-C-FETCH-LOAD", where);
+      if (caps.has("crypto")) ctx.signals.add("MJ-C-DECRYPT-LOAD", where);
+    }
+    if (["loader", "net", "reflect", "exec"].some(function (c) { return caps.has(c); })) {
+      var stores = 0;
+      try {
+        stores = arrayStores(data);
+      } catch (e) {
+        if (!(e instanceof ClassFormatError)) throw e;
+        ctx.notes.push("bytecode not inspected (" + e.message + "): " + where);
+      }
+      if (stores >= BUILT_DATA_MIN) {
+        var detail = where + ": " + stores + " array elements written one by one";
+        ctx.signals.add("MJ-BUILT", detail);
+        if (caps.has("loader")) ctx.signals.add("MJ-C-BUILT-LOAD", detail);
+        if (caps.has("net")) ctx.signals.add("MJ-BUILT-NET", detail);
+      }
+    }
+    recordIndicators(ctx, scanText(strings.join("\n")), where, false);
+    recordIndicators(ctx, scanBase64(strings), where, true);
+  }
+
+  function checkImage(ctx, where, data, kind) {
+    ctx.stats.images++;
+    var end = imageEnd(data, kind);
+    if (end === null) {
+      ctx.notes.push(kind + " structure could not be followed to its end: " + where);
+      return;
+    }
+    var tail = data.subarray(end);
+    if (tail.every(function (b) { return b === 0 || b === 13 || b === 10 || b === 9 || b === 32; })) return;
+    var detail = where + ": " + tail.length + " bytes after the " + kind + " end marker at offset " + end;
+    var found = trailingKind(tail);
+    if (found === "class" || found === "zip" || found === "pe" || found === "elf")
+      ctx.signals.add("MJ-IMG-PAYLOAD", detail + ", contains " + found + " data");
+    else if (found === "other" && tail.length >= 512 && entropy(tail) >= 7.0)
+      ctx.signals.add("MJ-IMG-BLOB", detail + ", high entropy");
+    else
+      ctx.signals.add("MJ-IMG-TRAIL", detail + ", looks like " + found);
+  }
+
+  async function checkEntry(ctx, name, where, data, depth) {
+    var kind = sniff(data), ext = extension(name);
+    ctx.stats.entries++;
+    var disguised = disguise(name, kind);
+    if (disguised === "image") ctx.signals.add("MJ-MISMATCH", where + ": image file name, " + kind + " content");
+    else if (disguised) ctx.signals.add("MJ-HIDDEN", where + ": " + kind + " content, " + data.length + " bytes");
+    if (disguised && (kind === "pe" || kind === "elf"))
+      ctx.signals.add("MJ-HIDDEN-NATIVE", where + ": native program under another file type");
+
+    if (kind === "class") {
+      checkClass(ctx, where, data);
+    } else if (kind === "png" || kind === "gif" || kind === "jpeg") {
+      checkImage(ctx, where, data, kind);
+    } else if (kind === "zip") {
+      if (depth >= MAX_DEPTH) ctx.notes.push("nested archive beyond depth " + MAX_DEPTH + " not opened: " + where);
+      else await scanArchive(ctx, data, where + "!/", depth + 1);
+    } else if (kind === "pe" || kind === "elf" || kind === "macho") {
+      ctx.notes.push("native binary not analysed: " + where);
+      if (ext === "exe") ctx.signals.add("MJ-EXE", where);
+    } else if (ext === "class") {
+      ctx.notes.push(".class entry is not class data: " + where);
+      if (entropy(data) >= 7.0 && data.length >= 512)
+        ctx.signals.add("MJ-OPAQUE", where + ": .class name, random-looking content");
+    } else if (data.subarray(0, 4096).indexOf(0) < 0) {
+      ctx.stats.text++;
+      if (data.length > MAX_TEXT) ctx.notes.push("text entry only searched up to " + MAX_TEXT + " bytes: " + where);
+      recordIndicators(ctx, scanText(utf8(data.subarray(0, MAX_TEXT))), where, false);
+    } else {
+      ctx.stats.other++;
+      if (isOpaque(name, data, kind)) ctx.signals.add("MJ-OPAQUE", where + ": " + data.length + " bytes");
+    }
+
+    if (name === "META-INF/MANIFEST.MF") {
+      var attrs = agentAttributes(parseManifest(data));
+      if (attrs.length) ctx.signals.add("MJ-AGENT", where + ": " + attrs.join(", "));
+    }
+  }
+
+  async function scanArchive(ctx, bytes, prefix, depth) {
+    var infos;
+    try {
+      infos = centralDirectory(bytes);
+      if (ctx.entries + infos.length > MAX_ENTRIES) throw new ZipError("entry count exceeds the limit of " + MAX_ENTRIES);
+      var declared = infos.reduce(function (sum, i) { return sum + i.size; }, 0);
+      if (ctx.bytes + declared > MAX_TOTAL_BYTES)
+        throw new ZipError("declared uncompressed size exceeds the limit of " + MAX_TOTAL_BYTES + " bytes");
+      ctx.entries += infos.length;
+      ctx.bytes += declared;
+    } catch (e) {
+      var why = e instanceof ZipError ? e.message : "not a readable zip archive";
+      ctx.notes.push("archive not scanned, " + why + ": " + (prefix.replace(/^[!\/]+|[!\/]+$/g, "") || "top level"));
+      return;
+    }
+    ctx.stats.archives++;
+    if (depth === 0) ctx.scanned = true;
+    for (var n = 0; n < infos.length; n++) {
+      var info = infos[n], name = info.name, where = redact(prefix + name);
+      await ctx.tick();
+      if (name.charAt(name.length - 1) === "/" && info.size === 0) continue;
+      if (info.flags & 1) { ctx.notes.push("encrypted entry not read: " + where); continue; }
+      if (info.size > MAX_ENTRY_BYTES) {
+        ctx.notes.push("entry over the " + MAX_ENTRY_BYTES + "-byte limit not read: " + where);
+        continue;
+      }
+      if (info.size > BOMB_MIN_BYTES && info.size > BOMB_RATIO * Math.max(info.compressed, 1)) {
+        ctx.notes.push("entry not read, suspicious compression ratio: " + where);
+        continue;
+      }
+      var data;
+      try {
+        data = await readEntry(bytes, info);
+      } catch (e) {
+        ctx.notes.push("unreadable entry (" + (e instanceof ZipError ? e.message : e.name) + "): " + where);
+        continue;
+      }
+      try {
+        await checkEntry(ctx, name, where, data, depth);
+      } catch (e) {
+        ctx.notes.push("analysis failed (" + (e && e.name || "error") + "): " + where);
+      }
+    }
+  }
+
+  async function scan(bytes, onProgress) {
+    var last = Date.now();
+    var ctx = {
+      signals: new Signals(), entries: 0, bytes: 0, credentials: new Set(), notes: [], scanned: false,
+      stats: { archives: 0, entries: 0, classes: 0, images: 0, text: 0, other: 0 },
+      tick: async function () {
+        if (Date.now() - last < 80) return;
+        if (onProgress) onProgress(ctx.stats.entries);
+        await new Promise(function (resolve) { setTimeout(resolve, 0); });
+        last = Date.now();
+      }
+    };
+    await scanArchive(ctx, bytes, "", 0);
+    var result = evaluate(ctx.signals, ctx.credentials.size);
+    result.notes = ctx.notes;
+    result.stats = ctx.stats;
+    result.scanned = ctx.scanned;
+    return result;
+  }
+
+  return { scan: scan, redact: redact, MAX_FILE_BYTES: MAX_FILE_BYTES };
+})();
+</script>
+
+<script id="ui">
+"use strict";
+(function () {
+  var scanner = document.getElementById("scanner");
+  var drop = document.getElementById("drop");
+  var input = document.getElementById("file");
+  var pick = document.getElementById("pick");
+  var statusLine = document.getElementById("status");
+  var report = document.getElementById("report");
+  var progress = document.getElementById("progress");
+  var busy = false;
+  var MAX_NOTES = 500;
+  scanner.hidden = false;
+
+  if (typeof DecompressionStream === "undefined") {
+    statusLine.textContent = "This browser is too old to unpack jar files. Use a current version of Chrome, Edge, Firefox or Safari.";
+    pick.disabled = true;
+    return;
+  }
+
+  /* Names come from the file: they only ever reach the page as text, with control characters replaced. */
+  function printable(text) {
+    return String(text).replace(/[\p{C}\p{Zl}\p{Zp}]|(?! )\p{Zs}/gu, "?");
+  }
+  function el(tag, text, className) {
+    var node = document.createElement(tag);
+    if (text !== undefined) node.textContent = printable(text);
+    if (className) node.className = className;
+    return node;
+  }
+  function list(items, className) {
+    var ul = el("ul", undefined, className);
+    items.forEach(function (item) { ul.appendChild(el("li", item)); });
+    return ul;
+  }
+
+  async function sha256(bytes) {
+    if (!window.crypto || !crypto.subtle) return "not available in this browser context";
+    var digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    return Array.from(digest, function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+  }
+
+  function render(name, hash, result) {
+    var card = el("section", undefined, "report-card");
+    card.appendChild(el("h2", "Scan report"));
+
+    var level = result.scanned ? result.level : "none";
+    var verdict = el("div", undefined, "verdict " + level);
+    var head = el("div", undefined, "verdict-head");
+    if (result.scanned) {
+      head.appendChild(el("span", result.level.toUpperCase(), "chip"));
+      var score = el("div", undefined, "score");
+      score.appendChild(el("span", String(result.score), "score-num"));
+      score.appendChild(el("span", "/ 100", "score-max"));
+      head.appendChild(score);
+      verdict.appendChild(head);
+      var meaning = {
+        clean: "Nothing reached the alert threshold. This does not show that the file is safe.",
+        low: "Some traits matched. Ordinary mods can have them too. This does not show that the file is safe.",
+        suspicious: "Have someone who can read the findings check this file before you use it.",
+        high: "Do not use this file until someone has examined it. This is not proof that it is malicious."
+      }[result.level];
+      verdict.appendChild(el("p", meaning, "verdict-note"));
+      if (result.notes.length)
+        verdict.appendChild(el("p", "Parts of this file were not checked (" + result.notes.length + " coverage gaps, listed below).", "verdict-gap"));
+    } else {
+      head.appendChild(el("span", "NOT SCANNED", "chip"));
+      verdict.appendChild(head);
+      verdict.appendChild(el("p", "The archive could not be read, so there is no result for it.", "verdict-note"));
+    }
+    card.appendChild(verdict);
+
+    var s = result.stats;
+    var facts = el("dl", undefined, "facts");
+    [["File", Engine.redact(name)], ["SHA-256", hash],
+     ["Checked", s.entries + " entries in " + s.archives + " archive(s): " + s.classes + " classes, " +
+      s.images + " images, " + s.text + " text files, " + s.other + " other binaries"]].forEach(function (row) {
+      var group = el("div", undefined, "fact");
+      group.appendChild(el("dt", row[0]));
+      group.appendChild(el("dd", row[1], row[0] === "SHA-256" ? "mono" : ""));
+      facts.appendChild(group);
+    });
+    card.appendChild(facts);
+
+    if (result.scanned) {
+      card.appendChild(el("h2", "Findings (" + result.findings.length + ")"));
+      if (!result.findings.length) {
+        card.appendChild(el("p", "No rule matched.", "muted-note"));
+      } else {
+        var ul = el("ul", undefined, "findings");
+        result.findings.forEach(function (f) {
+          var item = el("li", undefined, "finding");
+          var fhead = el("div", undefined, "finding-head");
+          fhead.appendChild(el("h3", f.title));
+          fhead.appendChild(el("span", "+" + f.weight + " pts", "weight"));
+          item.appendChild(fhead);
+          var meta = el("div", undefined, "finding-meta");
+          meta.appendChild(el("span", f.id, "finding-id"));
+          if (f.attack) meta.appendChild(el("span", "MITRE ATT&CK " + f.attack, "attack"));
+          item.appendChild(meta);
+          item.appendChild(list(f.evidence, "evidence"));
+          ul.appendChild(item);
+        });
+        card.appendChild(ul);
+      }
+    }
+
+    if (result.notes.length) {
+      var details = el("details", undefined, "gaps");
+      details.appendChild(el("summary", "Coverage gaps (" + result.notes.length + ")"));
+      var shown = result.notes.slice(0, MAX_NOTES);
+      if (result.notes.length > MAX_NOTES) shown.push("and " + (result.notes.length - MAX_NOTES) + " more");
+      details.appendChild(list(shown, "gaps-list"));
+      card.appendChild(details);
+    }
+    report.replaceChildren(card);
+  }
+
+  function say(text) { statusLine.textContent = printable(text); }
+
+  function setBusy(on) {
+    busy = on;
+    pick.disabled = on;
+    progress.hidden = !on;
+    scanner.classList.toggle("is-scanning", on);
+  }
+
+  async function handle(files) {
+    if (busy || !files || !files.length) return;
+    var file = files[0];
+    report.replaceChildren();
+    if (file.size > Engine.MAX_FILE_BYTES) {
+      say("Not scanned: the file is larger than the 64 MiB limit of this page.");
+      return;
+    }
+    setBusy(true);
+    try {
+      say("Reading " + file.name + " …");
+      var bytes = new Uint8Array(await file.arrayBuffer());
+      var zip = bytes[0] === 0x50 && bytes[1] === 0x4b &&
+                ((bytes[2] === 3 && bytes[3] === 4) || (bytes[2] === 5 && bytes[3] === 6));
+      if (!zip) {
+        say(bytes[0] === 0x4d && bytes[1] === 0x5a
+          ? "Not scanned: this is a Windows program (.exe or .dll). This stage scans .jar files only; exe/PE support is not available yet."
+          : "Not scanned: this is not a .jar or .zip file. This stage scans .jar files only.");
+        return;
+      }
+      var hash = await sha256(bytes);
+      say("Scanning …");
+      var result = await Engine.scan(bytes, function (n) { say("Scanning … " + n + " entries checked"); });
+      render(file.name, hash, result);
+      say(files.length > 1 ? "Done. Only the first file was scanned; add the others one at a time." : "Done.");
+      report.focus();
+    } catch (e) {
+      say("Not scanned: the file could not be processed (" + (e && e.name || "error") + ").");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  pick.addEventListener("click", function () { input.click(); });
+  input.addEventListener("change", function () {
+    var files = Array.from(input.files);
+    input.value = "";
+    handle(files);
+  });
+  /* Dropping anywhere on the page must not make the browser open or download the file. */
+  window.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("over"); });
+  window.addEventListener("dragleave", function (e) { if (!e.relatedTarget) drop.classList.remove("over"); });
+  window.addEventListener("drop", function (e) {
+    e.preventDefault();
+    drop.classList.remove("over");
+    handle(Array.from(e.dataTransfer.files));
+  });
+})();
+</script>
+</body>
+</html>
